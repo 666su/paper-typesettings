@@ -1,0 +1,174 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>论文排版</title>
+  <script>
+    /* 首屏防闪：先用上次缓存的主题上色，等 pywebview 就绪后再以后端 settings.json 为准。
+       否则每次启动都会先闪一下默认浅色再跳到用户选的主题。 */
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem("pt-theme") || "null");
+        if (!t) return;
+        var r = document.documentElement;
+        r.dataset.palette = t.palette || "neutral";
+        r.dataset.mode = t.mode || "light";
+        if (t.accent) r.style.setProperty("--accent", t.accent);
+        if (t.accentFg) r.style.setProperty("--accent-fg", t.accentFg);
+        if (t.uiScale) r.style.setProperty("--ui-scale", t.uiScale);
+      } catch (e) { /* 缓存坏了无所谓，后端设置会兜底 */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="../../src/ui/style.css" />
+</head>
+<body>
+  <header id="toolbar">
+    <div class="group">
+      <span class="brand">📄 论文排版</span>
+      <button id="btn-settings" class="icon-btn" title="设置（主题 / 字号 / 预览 / 字体 / 配置）">⚙</button>
+    </div>
+    <div class="group">
+      <button id="btn-new" title="新建项目文件夹">新建项目</button>
+      <button id="btn-open" title="打开已有项目">打开项目</button>
+      <button id="btn-import" title="导入 Word / LaTeX / Markdown">导入文件</button>
+    </div>
+    <div class="group" id="journal-buttons">
+      <span class="group-label">期刊样式</span>
+    </div>
+    <div class="group">
+      <span class="group-label">导出</span>
+      <button id="btn-pdf" title="导出投稿用 PDF">PDF</button>
+      <button id="btn-docx" title="导出 Word（兜底）">Word</button>
+      <button id="btn-latex" title="导出 LaTeX（兜底）">LaTeX</button>
+    </div>
+    <div class="group">
+      <button id="btn-refresh" class="primary" title="重新排版并预览">排版预览</button>
+    </div>
+    <div class="group right">
+      <span id="status" class="status">未打开项目</span>
+    </div>
+  </header>
+
+  <main id="layout">
+    <section id="editor-pane">
+      <div class="pane-title">正文 paper.md <span class="hint">（Markdown + YAML 头）</span></div>
+      <textarea id="editor" spellcheck="false" placeholder="在此书写论文正文…"></textarea>
+    </section>
+    <section id="preview-pane">
+      <div class="pane-title">预览 <span id="preview-info" class="hint"></span></div>
+      <div id="preview" class="preview-scroll">
+        <div id="empty-tip" class="empty-tip">
+          点击「排版预览」或选择期刊样式，<br/>右侧即显示排版效果。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== 设置面板 ===================== -->
+  <div id="settings-overlay" class="hidden">
+    <aside id="settings-panel" role="dialog" aria-label="设置">
+      <header class="settings-head">
+        <h2>设置</h2>
+        <button id="btn-settings-close" class="icon-btn" title="关闭">✕</button>
+      </header>
+
+      <div class="settings-body">
+        <section class="settings-sec">
+          <h3>外观</h3>
+          <div class="row">
+            <label for="set-palette">配色方案</label>
+            <select id="set-palette"></select>
+          </div>
+          <div class="row">
+            <label for="set-night">夜间模式</label>
+            <input type="checkbox" id="set-night" class="switch" />
+          </div>
+          <div class="row">
+            <label>强调色</label>
+            <div id="set-accent" class="swatches"></div>
+          </div>
+          <div class="row">
+            <label for="set-ui-scale">功能区文字大小</label>
+            <div class="range-wrap">
+              <input type="range" id="set-ui-scale" min="0.8" max="1.4" step="0.05" />
+              <span id="ui-scale-val" class="range-val">100%</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>编辑器</h3>
+          <div class="row">
+            <label for="set-autosave">自动保存间隔</label>
+            <select id="set-autosave"></select>
+          </div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>预览</h3>
+          <div class="row">
+            <label for="set-ppi">清晰度</label>
+            <select id="set-ppi"></select>
+          </div>
+          <div class="row">
+            <label for="set-auto-refresh">改完自动刷新预览</label>
+            <input type="checkbox" id="set-auto-refresh" class="switch" />
+          </div>
+          <p class="sec-hint">清晰度越高越接近打印效果，但渲染与传输越慢。</p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>字体</h3>
+          <div class="row">
+            <label>自备字体目录</label>
+            <div class="dir-row">
+              <input type="text" id="set-fonts-dir" readonly placeholder="（未设置，用随包字体与系统字体）" />
+              <button id="btn-pick-fonts">选择…</button>
+              <button id="btn-clear-fonts" class="ghost" title="清除">✕</button>
+            </div>
+          </div>
+          <p class="sec-hint">放入思源宋体等 .ttf/.otf 可让不同机器排版一致。留空则用系统字体。</p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>配置</h3>
+          <div class="path-row"><code id="set-path">…</code></div>
+          <div class="btn-row">
+            <button id="btn-open-config">打开所在文件夹</button>
+            <button id="btn-reset-config" class="danger">恢复默认设置</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var S = { version: 1,
+    theme: { palette: q.get("palette") || "neutral", mode: q.get("mode") || "light",
+             accent: q.get("accent") || "blue", ui_scale: parseFloat(q.get("scale") || "1") },
+    editor: { autosave_seconds: 60 }, preview: { ppi: 110, auto_refresh: false },
+    fonts: { dir: "" }, document: { colors: {} }, journal: "ieee-trans" };
+  window.pywebview = { api: {
+    get_settings: async function () { return { ok: true, settings: S,
+      path: "E:\\...\\PaperTypesetter\\settings.json",
+      options: { palettes: ["neutral","sepia","warm","cool","contrast"], modes: ["light","dark"],
+                 accents: ["blue","teal","violet","orange","magenta"],
+                 ui_scale_range: [0.8,1.4], ppi_range: [72,300], autosave_range: [0,3600] } }; },
+    get_journals: async function () { return { ok: true, journals: [
+      { id: "ieee-trans", label: "IEEE Trans", desc: "双栏英文期刊" },
+      { id: "cn-core", label: "中文核心", desc: "中文通用母版" } ] }; },
+    load_paper: async function () { return { ok: true, md: "---\ntitle: Demo\n---\n\n# 引言\n\n正文示例文字。" }; },
+    save_paper: async function () { return { ok: true }; },
+    set_settings: async function () { return { ok: true, settings: S }; } } };
+  addEventListener("load", function () {
+    dispatchEvent(new Event("pywebviewready"));
+    if (q.get("panel")) setTimeout(function () { try { openSettings(); } catch (e) {} }, 80);
+  });
+})();
+</script>
+  <script src="../../src/ui/app.js"></script>
+</body>
+</html>
+

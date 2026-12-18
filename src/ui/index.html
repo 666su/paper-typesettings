@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>论文排版</title>
+  <script>
+    /* 首屏防闪：先用上次缓存的主题上色，等 pywebview 就绪后再以后端 settings.json 为准。
+       否则每次启动都会先闪一下默认浅色再跳到用户选的主题。 */
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem("pt-theme") || "null");
+        if (!t) return;
+        var r = document.documentElement;
+        r.dataset.palette = t.palette || "neutral";
+        r.dataset.mode = t.mode || "light";
+        if (t.accent) r.style.setProperty("--accent", t.accent);
+        if (t.accentFg) r.style.setProperty("--accent-fg", t.accentFg);
+        if (t.uiScale) r.style.setProperty("--ui-scale", t.uiScale);
+      } catch (e) { /* 缓存坏了无所谓，后端设置会兜底 */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="toolbar">
+    <div class="group">
+      <span class="brand">📄 论文排版</span>
+      <button id="btn-settings" class="icon-btn" title="设置（主题 / 字号 / 预览 / 字体 / 配置）">⚙</button>
+    </div>
+    <div class="group">
+      <button id="btn-new" title="新建项目文件夹">新建项目</button>
+      <button id="btn-open" title="打开已有项目">打开项目</button>
+      <button id="btn-import" title="导入 Word / LaTeX / Markdown">导入文件</button>
+      <button id="btn-save" title="保存到 paper.md（Ctrl+S）">保存</button>
+    </div>
+    <div class="group" id="journal-picker">
+      <span class="group-label">期刊</span>
+      <div class="jp-wrap">
+        <button id="btn-journal" class="jp-trigger" title="选择期刊样式（可搜索刊名 / 级别）">
+          <span id="journal-current">选择期刊…</span>
+          <span class="jp-caret">▾</span>
+        </button>
+        <div id="journal-menu" class="jp-menu hidden">
+          <input type="text" id="journal-search" placeholder="搜索刊名 / 级别 / 简称（如：学报、EI、SCI、CCF）" />
+          <div class="jp-filter">
+            <label for="set-journal-level">级别</label>
+            <select id="set-journal-level"></select>
+          </div>
+          <div id="journal-list" class="jp-list"></div>
+          <div class="jp-footer">
+            <button id="btn-custom-journal"
+              title="导入某期刊的投稿要求（文件或一段文字），自动识别排版参数，生成可复用的自定义模板">＋ 自定义期刊</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="group">
+      <span class="group-label">导出</span>
+      <button id="btn-pdf" title="导出投稿用 PDF">PDF</button>
+      <button id="btn-docx" title="导出 Word（兜底）">Word</button>
+      <button id="btn-latex" title="导出 LaTeX（兜底）">LaTeX</button>
+    </div>
+    <div class="group">
+      <button id="btn-save" title="保存正文（Ctrl+S）">保存</button>
+      <button id="btn-refresh" class="primary" title="重新排版并预览（Ctrl+Enter）">排版预览</button>
+    </div>
+    <div class="group">
+      <span class="group-label">翻译</span>
+      <select id="set-target-lang" title="译成哪种语言（默认按期刊反推）">
+        <option value="en">译成 English</option>
+        <option value="zh">译成中文</option>
+      </select>
+      <button id="btn-translate" title="翻译正文（图像、表格、代码、公式、引用逐字节保留）">全文翻译</button>
+      <button id="btn-translate-sel" class="ghost" title="只翻译预览里选中的那段文字">翻译选中</button>
+      <button id="btn-translate-cancel" class="ghost hidden" title="取消翻译（已翻部分保留）">取消</button>
+      <button id="btn-compare" class="ghost" title="原文 / 译文对照阅读（不改动原文）">对照</button>
+    </div>
+    <div class="group right">
+      <span id="status" class="status">未打开项目</span>
+    </div>
+  </header>
+
+  <main id="layout">
+    <section id="editor-pane">
+      <div class="pane-title">正文 paper.md <span class="hint">（Markdown + YAML 头）</span></div>
+      <textarea id="editor" spellcheck="false" placeholder="在此书写论文正文…"></textarea>
+    </section>
+    <section id="preview-pane">
+      <div class="pane-title">预览 <span id="preview-info" class="hint"></span>
+        <span id="preview-mode" class="hint"></span></div>
+      <div id="preview" class="preview-scroll">
+        <div id="empty-tip" class="empty-tip">
+          点击「排版预览」或选择期刊样式，<br/>右侧即显示排版效果。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== 设置面板 ===================== -->
+  <div id="settings-overlay" class="hidden">
+    <aside id="settings-panel" role="dialog" aria-label="设置">
+      <header class="settings-head">
+        <h2>设置</h2>
+        <button id="btn-settings-close" class="icon-btn" title="关闭">✕</button>
+      </header>
+
+      <div class="settings-body">
+        <section class="settings-sec">
+          <h3>外观</h3>
+          <div class="row">
+            <label for="set-palette">配色方案</label>
+            <select id="set-palette"></select>
+          </div>
+          <div class="row">
+            <label for="set-night">夜间模式</label>
+            <input type="checkbox" id="set-night" class="switch" />
+          </div>
+          <div class="row">
+            <label>强调色</label>
+            <div id="set-accent" class="swatches"></div>
+          </div>
+          <div class="row">
+            <label for="set-ui-scale">功能区文字大小</label>
+            <div class="range-wrap">
+              <input type="range" id="set-ui-scale" min="0.8" max="1.4" step="0.05" />
+              <span id="ui-scale-val" class="range-val">100%</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>编辑器</h3>
+          <div class="row">
+            <label for="set-autosave">自动保存间隔</label>
+            <select id="set-autosave"></select>
+          </div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>预览</h3>
+          <div class="row">
+            <label for="set-ppi">清晰度</label>
+            <select id="set-ppi"></select>
+          </div>
+          <div class="row">
+            <label for="set-auto-refresh">改完自动刷新预览</label>
+            <input type="checkbox" id="set-auto-refresh" class="switch" />
+          </div>
+          <p class="sec-hint">清晰度越高越接近打印效果，但渲染与传输越慢。</p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>字体</h3>
+          <div class="row">
+            <label>自备字体目录</label>
+            <div class="dir-row">
+              <input type="text" id="set-fonts-dir" readonly placeholder="（未设置，用随包字体与系统字体）" />
+              <button id="btn-pick-fonts">选择…</button>
+              <button id="btn-clear-fonts" class="ghost" title="清除">✕</button>
+            </div>
+          </div>
+          <p class="sec-hint">放入思源宋体等 .ttf/.otf 可让不同机器排版一致。留空则用系统字体。</p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>翻译服务（API）</h3>
+          <div class="row">
+            <label for="set-provider">服务商预设</label>
+            <select id="set-provider"></select>
+          </div>
+          <p class="sec-hint" id="provider-note"></p>
+          <div class="row">
+            <label for="set-base-url">Base URL</label>
+            <input type="text" id="set-base-url" placeholder="https://api.deepseek.com" />
+          </div>
+          <div class="row">
+            <label for="set-model">模型</label>
+            <input type="text" id="set-model" placeholder="deepseek-chat" />
+          </div>
+          <div class="row">
+            <label for="set-api-key">API Key</label>
+            <input type="password" id="set-api-key" placeholder="粘贴你的 Key（仅存本机）" />
+          </div>
+          <div class="btn-row">
+            <button id="btn-add-endpoint">添加 / 更新此条</button>
+            <button id="btn-open-cred" class="ghost">定位凭据文件</button>
+          </div>
+          <div id="endpoint-list" class="endpoint-list"></div>
+          <p class="sec-hint" id="cred-path"></p>
+          <div class="row">
+            <label for="set-workers">分段并发数</label>
+            <input type="number" id="set-workers" min="1" max="16" step="1" />
+          </div>
+          <div class="row">
+            <label for="set-retries">失败重试次数</label>
+            <input type="number" id="set-retries" min="0" max="5" step="1" />
+          </div>
+          <p class="sec-hint">
+            🔒 Key 只保存在本机 <code>%APPDATA%</code>，<strong>不会</strong>随项目文件或仓库分发。
+          </p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>术语表（专业词汇）</h3>
+          <p class="sec-hint">
+            每行一条，用 <strong>Tab</strong> 分隔：<code>原文 → 译文 → 备注（可空）</code>。
+            工程级术语表存在项目目录，可随项目分享；翻译时注入，未遵守会告警。
+          </p>
+          <textarea id="set-terms" class="terms-editor" spellcheck="false"
+                    placeholder="锁相环&#9;phase-locked loop&#9;首次出现用全称"></textarea>
+          <div class="btn-row">
+            <button id="btn-save-terms">保存术语表</button>
+            <button id="btn-reload-terms" class="ghost">重新载入</button>
+          </div>
+          <p class="sec-hint" id="terms-path"></p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>译文与备份</h3>
+          <p class="sec-hint">
+            译文写入 <code>paper.&lt;语言&gt;.md</code>，<strong>不会</strong>改动原文
+            <code>paper.md</code>。每次翻译前会自动备份原稿。
+          </p>
+          <div id="translation-list" class="btn-row"></div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>配置</h3>
+          <div class="path-row"><code id="set-path">…</code></div>
+          <div class="btn-row">
+            <button id="btn-open-config">打开所在文件夹</button>
+            <button id="btn-reset-config" class="danger">恢复默认设置</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================== 自定义期刊（导入投稿要求） ===================== -->
+  <div id="custom-overlay" class="hidden">
+    <div id="custom-panel" role="dialog" aria-label="自定义期刊">
+      <header class="settings-head">
+        <h2>自定义期刊排版</h2>
+        <button id="btn-custom-close" class="icon-btn" title="关闭">✕</button>
+      </header>
+      <div class="custom-body">
+        <section class="settings-sec">
+          <h3>1. 期刊名称</h3>
+          <div class="row">
+            <label for="custom-name">名称</label>
+            <input type="text" id="custom-name" placeholder="如：某某学报（自定义）" />
+          </div>
+          <p class="sec-hint">将出现在顶部期刊下拉里，可随时换用；支持中文名。</p>
+        </section>
+
+        <section class="settings-sec">
+          <h3>2. 导入投稿要求</h3>
+          <p class="sec-hint">粘贴该期刊官网《投稿须知》原文，或从文件导入（txt / md / docx / pdf / tex）。</p>
+          <div class="btn-row">
+            <button id="btn-guidelines-file">从文件导入…</button>
+            <button id="btn-analyze" class="primary">自动识别排版要求</button>
+          </div>
+          <textarea id="custom-source" class="terms-editor" spellcheck="false"
+            placeholder="粘贴投稿要求原文，例如：&#10;—— 页面：A4，页边距 2.5cm，双栏排版；&#10;—— 正文：宋体五号（10.5pt），行距 1.5 倍；标题黑体三号；&#10;—— 图题在下，表题在上；&#10;—— 参考文献：GB/T 7714 顺序编码制；附中英文摘要关键词。"></textarea>
+          <div id="custom-hits" class="custom-hits"></div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>3. 识别结果（可修改）</h3>
+          <p class="sec-hint">自动识别出以下参数；识别不到的项保留母版默认值，可直接修改后保存。</p>
+          <div id="custom-params" class="custom-params"></div>
+        </section>
+
+        <section class="settings-sec">
+          <h3>4. 保存与应用</h3>
+          <div class="btn-row">
+            <button id="btn-custom-save" class="primary">保存模板并立即应用</button>
+            <span id="custom-status" class="status"></span>
+          </div>
+          <div id="custom-list" class="custom-list"></div>
+          <p class="sec-hint">自定义模板保存在本机（exe 同级 custom-templates/，拷走整个目录即带走），不随项目分发。</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#ffffff"/>
+  <text x="20" y="24" font-family="sans-serif" font-size="14" fill="#333">Output spectrum @ 30 GHz (placeholder)</text>
+  <g stroke="#4f8cff" stroke-width="2" fill="none">
+    <polyline points="60,300 120,120 180,300 240,150 300,300 360,130 420,300 480,140 540,300 600,150"/>
+  </g>
+  <line x1="60" y1="300" x2="620" y2="300" stroke="#666" stroke-width="1"/>
+  <text x="560" y="320" font-family="sans-serif" font-size="12" fill="#666">freq</text>
+  <text x="60" y="320" font-family="sans-serif" font-size="12" fill="#666">28 GHz</text>
+  <text x="300" y="320" font-family="sans-serif" font-size="12" fill="#666">30 GHz</text>
+</svg>

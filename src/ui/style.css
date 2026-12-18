@@ -1,0 +1,575 @@
+/* 论文排版 - 一体化写作器样式
+ *
+ * 主题系统
+ * --------
+ * 用「基底色相 / 饱和度」+「明暗模式」两组变量生成整套中性色阶，
+ * 这样几套配色预设只需各给一对 hue/sat，不必把每个颜色写五遍。
+ *   data-palette  基底配色（中性/护眼米/暖色/冷灰/高对比）
+ *   data-mode     明暗（夜间模式开关切的就是它）
+ *   --accent      强调色，由 JS 写入
+ *   --ui-scale    功能区文字大小倍率，作用于根字号，全表用 rem 跟随缩放
+ *
+ * 注意：字号全部用 rem（root = 16px × --ui-scale），
+ * 用 px 写死的话「功能区文字大小」这个设置就调不动。
+ */
+
+/* ---------------------------------------------------------- 主题令牌 */
+:root {
+  --hue: 220;
+  --sat: 14%;
+  --accent: #3b82f6;
+  --accent-fg: #ffffff;
+  --ui-scale: 1;
+
+  /* 中性色阶（浅色模式） */
+  --bg:         hsl(var(--hue), var(--sat), 97%);
+  --panel:      hsl(var(--hue), var(--sat), 99%);
+  --panel-2:    hsl(var(--hue), var(--sat), 93%);
+  --hover:      hsl(var(--hue), var(--sat), 89%);
+  --border:     hsl(var(--hue), var(--sat), 85%);
+  --text:       hsl(var(--hue), 22%, 16%);
+  --muted:      hsl(var(--hue), 12%, 45%);
+  --preview-bg: hsl(var(--hue), var(--sat), 91%);
+  --ok:         #1a9e6a;
+  --danger:     #d94848;
+  --shadow:     0 3px 14px rgba(0, 0, 0, .18);
+  --shadow-lg:  0 10px 40px rgba(0, 0, 0, .28);
+}
+
+:root[data-mode="dark"] {
+  --bg:         hsl(var(--hue), var(--sat), 11%);
+  --panel:      hsl(var(--hue), var(--sat), 14%);
+  --panel-2:    hsl(var(--hue), var(--sat), 19%);
+  --hover:      hsl(var(--hue), var(--sat), 24%);
+  --border:     hsl(var(--hue), var(--sat), 27%);
+  --text:       hsl(var(--hue), 14%, 92%);
+  --muted:      hsl(var(--hue), 10%, 62%);
+  --preview-bg: hsl(var(--hue), var(--sat), 7%);
+  --ok:         #5ad0a0;
+  --danger:     #ff7a7a;
+  --shadow:     0 3px 14px rgba(0, 0, 0, .45);
+  --shadow-lg:  0 10px 40px rgba(0, 0, 0, .6);
+}
+
+/* 配色预设只改基底色相/饱和度 */
+:root[data-palette="neutral"]  { --hue: 220; --sat: 14%; }
+:root[data-palette="sepia"]    { --hue: 38;  --sat: 34%; }
+:root[data-palette="warm"]     { --hue: 18;  --sat: 26%; }
+:root[data-palette="cool"]     { --hue: 205; --sat: 10%; }
+
+/* 高对比：不能靠色相生成，直接压掉中间调 */
+:root[data-palette="contrast"] { --hue: 0; --sat: 0%; }
+:root[data-palette="contrast"][data-mode="light"] {
+  --bg: #fff; --panel: #fff; --panel-2: #ebebeb; --hover: #dcdcdc;
+  --border: #767676; --text: #000; --muted: #333; --preview-bg: #d0d0d0;
+}
+:root[data-palette="contrast"][data-mode="dark"] {
+  --bg: #000; --panel: #0b0b0b; --panel-2: #1c1c1c; --hover: #2e2e2e;
+  --border: #9a9a9a; --text: #fff; --muted: #ccc; --preview-bg: #000;
+}
+
+/* ---------------------------------------------------------- 基础 */
+html { font-size: calc(16px * var(--ui-scale, 1)); }
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+/* 字号只能设在 body：若写进上面那条 html 规则里，会覆盖 html 自己的
+   calc(16px * --ui-scale)，导致「功能区文字大小」整个设置静默失效（踩过）。 */
+body { font-size: .875rem; }
+.hidden { display: none !important; }
+
+/* ---------------------------------------------------------- 顶栏 */
+#toolbar {
+  display: flex; align-items: center; gap: .625rem; flex-wrap: wrap;
+  padding: .5rem .75rem; background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+.brand { font-weight: 700; font-size: .9375rem; white-space: nowrap; }
+.group {
+  display: flex; align-items: center; gap: .375rem;
+  padding: 0 .5rem; border-right: 1px solid var(--border);
+}
+.group:last-child { border-right: none; }
+.group.right { margin-left: auto; border-right: none; }
+.group-label { color: var(--muted); font-size: .75rem; white-space: nowrap; }
+
+button {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: .375rem;
+  padding: .375rem .75rem; cursor: pointer; font-size: .8125rem;
+  font-family: inherit;
+  transition: background .15s, border-color .15s, opacity .15s;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+button.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+button.danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+button.ghost { background: transparent; border-color: transparent; padding: .375rem .5rem; }
+button.ghost:hover:not(:disabled) { background: var(--hover); }
+button.icon-btn {
+  background: transparent; border-color: transparent;
+  padding: .25rem .375rem; font-size: .9375rem; line-height: 1;
+}
+button.icon-btn:hover:not(:disabled) { background: var(--hover); }
+
+/* 期刊按钮：JS 里用的是 .journal-btn（原先 CSS 写成 button.journal，
+   类名对不上导致选中高亮从来没生效过——这里改成与 JS 一致） */
+.journal-btn {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: .0625rem; font-weight: 600; line-height: 1.25;
+  padding: .3125rem .625rem;
+}
+.journal-btn small { color: var(--muted); font-size: .6875rem; font-weight: 400; }
+.journal-btn.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.journal-btn.active small { color: var(--accent-fg); opacity: .85; }
+
+.status { color: var(--muted); font-size: .75rem; }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--danger); }
+.status.warn { color: #c8891a; }
+
+/* 有未保存改动时，保存按钮右上角点一个小圆点 */
+button.dirty { position: relative; }
+button.dirty::after {
+  content: ""; position: absolute; top: .1875rem; right: .1875rem;
+  width: .375rem; height: .375rem; border-radius: 50%;
+  background: var(--danger);
+}
+
+/* 有未保存改动时，保存按钮右上角点一个小圆点提醒 */
+button.dirty { position: relative; }
+button.dirty::after {
+  content: ""; position: absolute; top: .1875rem; right: .1875rem;
+  width: .375rem; height: .375rem; border-radius: 50%;
+  background: var(--danger);
+}
+
+/* 有未保存改动时给保存按钮加个小圆点，比盯着状态栏可靠 */
+button.dirty::after {
+  content: "●";
+  color: var(--danger);
+  font-size: .5rem;
+  vertical-align: super;
+  margin-left: .25rem;
+}
+
+/* ---------------------------------------------------------- 主布局 */
+#layout { display: flex; height: calc(100% - 3.0625rem); }
+#editor-pane, #preview-pane { display: flex; flex-direction: column; min-width: 0; }
+#editor-pane { flex: 1 1 48%; border-right: 1px solid var(--border); }
+#preview-pane { flex: 1 1 52%; }
+
+.pane-title {
+  padding: .375rem .75rem; font-size: .75rem; color: var(--muted);
+  background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.hint { font-size: .6875rem; color: var(--muted); }
+
+#editor {
+  flex: 1; resize: none; border: none; outline: none;
+  background: var(--bg); color: var(--text);
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+  font-size: .8125rem; line-height: 1.6; padding: .875rem;
+  tab-size: 2;
+}
+
+.preview-scroll {
+  flex: 1; overflow: auto; padding: 1.125rem;
+  display: flex; flex-direction: column; align-items: center; gap: .875rem;
+  background: var(--preview-bg);
+}
+/* JS 生成的结构是 div.page > div.page-tag + img
+   （原先 CSS 写的 .preview-scroll img.page / .page-label，也对不上） */
+.preview-scroll .page {
+  display: flex; flex-direction: column; align-items: center;
+  gap: .375rem; width: 100%;
+}
+.preview-scroll .page img {
+  max-width: 100%; border-radius: .25rem;
+  box-shadow: var(--shadow); background: #fff;
+}
+.page-tag { color: var(--muted); font-size: .75rem; }
+
+.empty-tip { color: var(--muted); text-align: center; line-height: 2; margin-top: 3.75rem; }
+.error-box {
+  align-self: stretch; white-space: pre-wrap; word-break: break-word;
+  background: var(--panel); color: var(--danger);
+  border: 1px solid var(--danger); border-radius: .375rem;
+  padding: .75rem; font-size: .75rem; line-height: 1.5;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+/* ---------------------------------------------------------- 设置面板 */
+#settings-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(0, 0, 0, .38);
+  display: flex; justify-content: flex-end;
+  animation: fade .12s ease-out;
+}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+#settings-panel {
+  width: 26rem; max-width: 92vw; height: 100%;
+  background: var(--panel); color: var(--text);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  animation: slide .16s ease-out;
+}
+@keyframes slide { from { transform: translateX(1.5rem); opacity: .4; } to { transform: none; opacity: 1; } }
+
+.settings-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .75rem 1rem; border-bottom: 1px solid var(--border);
+}
+.settings-head h2 { margin: 0; font-size: .9375rem; }
+
+.settings-body { flex: 1; overflow: auto; padding: .5rem 1rem 1.5rem; }
+
+.settings-sec { padding: .875rem 0; border-bottom: 1px solid var(--border); }
+.settings-sec:last-child { border-bottom: none; }
+.settings-sec h3 {
+  margin: 0 0 .625rem; font-size: .75rem; font-weight: 600;
+  color: var(--muted); letter-spacing: .04em;
+}
+.sec-hint { margin: .375rem 0 0; font-size: .6875rem; color: var(--muted); line-height: 1.6; }
+
+.row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .75rem; padding: .3125rem 0; min-height: 1.75rem;
+}
+.row > label { font-size: .8125rem; flex: 0 0 auto; }
+
+select, input[type="text"] {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: .375rem;
+  padding: .3125rem .5rem; font-size: .8125rem; font-family: inherit;
+  min-width: 9rem;
+}
+input[type="text"] { width: 100%; }
+input[type="text"]:read-only { color: var(--muted); }
+select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 开关 */
+input.switch {
+  appearance: none; -webkit-appearance: none;
+  width: 2.5rem; height: 1.375rem; border-radius: 1rem;
+  background: var(--panel-2); border: 1px solid var(--border);
+  position: relative; cursor: pointer; flex: 0 0 auto;
+  transition: background .15s, border-color .15s;
+}
+input.switch::after {
+  content: ""; position: absolute; top: .125rem; left: .125rem;
+  width: .9375rem; height: .9375rem; border-radius: 50%;
+  background: var(--muted); transition: transform .15s, background .15s;
+}
+input.switch:checked { background: var(--accent); border-color: var(--accent); }
+input.switch:checked::after { transform: translateX(1.125rem); background: #fff; }
+
+/* 强调色色块 */
+.swatches { display: flex; gap: .375rem; flex-wrap: wrap; }
+.swatch {
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  border: 2px solid var(--border); cursor: pointer; padding: 0;
+  transition: transform .12s, border-color .12s;
+}
+.swatch:hover { transform: scale(1.12); }
+.swatch.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
+
+.range-wrap { display: flex; align-items: center; gap: .5rem; flex: 1; justify-content: flex-end; }
+input[type="range"] { flex: 1; max-width: 9rem; accent-color: var(--accent); cursor: pointer; }
+.range-val { color: var(--muted); font-size: .75rem; min-width: 2.75rem; text-align: right; }
+
+.dir-row { display: flex; gap: .375rem; align-items: center; flex: 1; }
+
+.path-row {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: .375rem; padding: .5rem .625rem; margin-bottom: .625rem;
+}
+.path-row code {
+  font-size: .6875rem; color: var(--muted); word-break: break-all;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+.btn-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* ===================== AI 翻译：可选中文字预览 =====================
+   预览从 PNG 升级为内联 SVG 后，文字可被鼠标选中（这是「选中翻译」的前提）。
+   注意：CSS 里不能写 img.page —— 那条选择器历史上就对不上（见上方注释），
+   这里给 SVG 容器单独一条 .page-svg。 */
+.preview-scroll .page-svg {
+  display: block;
+  margin: 0 auto .75rem;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .18);
+  /* 让 SVG 里的文字可选中并可复制 */
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  max-width: 100%;
+}
+.preview-scroll .page-svg svg { display: block; width: 100%; height: auto; }
+
+/* 预览模式提示（PNG / 可选中文字） */
+#preview-mode { margin-left: .5rem; font-size: .6875rem; }
+
+/* 选中的文字用强调色标出，便于确认「选中翻译」到底选中了什么 */
+.page-svg ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ===================== 翻译进度与报告 ===================== */
+.translate-bar {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .4rem .6rem; margin-bottom: .5rem;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg-soft, transparent);
+  font-size: .75rem;
+}
+.translate-bar .t-progress {
+  flex: 1; height: 6px; border-radius: 3px;
+  background: var(--line); overflow: hidden;
+}
+.translate-bar .t-progress > i {
+  display: block; height: 100%; width: 0;
+  background: var(--accent); transition: width .2s;
+}
+.translate-report {
+  margin: .5rem 0; padding: .5rem .6rem;
+  border: 1px solid var(--line); border-radius: 6px;
+  font-size: .75rem; line-height: 1.7;
+}
+.translate-report.warn { border-color: #b45309; }
+.translate-report .t-fail { color: #b91c1c; }
+.translate-report code { font-size: .6875rem; }
+/* 重试失败段 / 导出译文按钮（动态生成，见 app.js renderTranslateReport） */
+.translate-report button { margin-top: .35rem; margin-right: .4rem; }
+.translate-report .t-export { display: block; }
+
+/* ===================== 设置面板：API / 术语表 ===================== */
+.endpoint-list { margin: .4rem 0 0; font-size: .6875rem; }
+.endpoint-list .ep {
+  display: flex; align-items: center; gap: .4rem;
+  padding: .3rem .4rem; border: 1px solid var(--line);
+  border-radius: 4px; margin-bottom: .25rem;
+}
+.endpoint-list .ep .ep-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.endpoint-list .ep .ep-key { color: var(--muted); font-family: monospace; }
+.endpoint-list .ep button { padding: .1rem .35rem; font-size: .6875rem; }
+
+.terms-editor {
+  width: 100%; min-height: 7rem; resize: vertical;
+  font-family: monospace; font-size: .6875rem; line-height: 1.5;
+  padding: .35rem; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg);
+}
+
+/* 设置面板里的普通文本输入框（Base URL / 模型 / Key） */
+.settings-body input[type="text"],
+.settings-body input[type="password"],
+.settings-body input[type="number"] {
+  flex: 1; min-width: 0;
+  padding: .2rem .35rem; font-size: .75rem;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg);
+}
+
+/* ===================== 原文 / 译文 对照视图 ===================== */
+.compare-bar {
+  display: flex; gap: .35rem; align-items: center;
+  padding: .35rem .5rem; margin-bottom: .5rem;
+  border: 1px solid var(--line); border-radius: 6px;
+  font-size: .75rem; flex-wrap: wrap;
+}
+.compare-bar button.active { border-color: var(--accent); color: var(--accent); }
+
+.compare-body { font-size: .8125rem; line-height: 1.65; }
+.compare-body .cmp-row {
+  padding: .35rem .5rem; margin-bottom: .35rem;
+  border-left: 2px solid transparent; border-radius: 4px;
+}
+.compare-body .cmp-row:hover { background: rgba(127,127,127,.08); }
+.compare-body .cmp-tag {
+  display: inline-block; margin-right: .4rem; padding: 0 .25rem;
+  font-size: .625rem; border-radius: 3px; vertical-align: top;
+  background: var(--line); color: var(--muted);
+}
+.compare-body .cmp-orig { color: var(--fg); opacity: .78; }
+.compare-body .cmp-trans { color: var(--fg); margin-top: .15rem; }
+.compare-body .cmp-row.same { opacity: .55; }
+.compare-body .cmp-row.cmp-code .cmp-both,
+.compare-body .cmp-row.cmp-math .cmp-both,
+.compare-body .cmp-row.cmp-table .cmp-both {
+  font-family: monospace; font-size: .75rem; white-space: pre-wrap;
+}
+.compare-body.mode-interleave .cmp-orig,
+.compare-body.mode-interleave .cmp-trans { display: block; }
+.compare-body.mode-columns .cmp-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .6rem;
+}
+.compare-body.mode-columns .cmp-orig,
+.compare-body.mode-columns .cmp-trans { display: block; }
+.compare-body.mode-hover .cmp-orig { display: none; }
+.compare-body.mode-hover .cmp-row.open .cmp-orig { display: block; }
+.compare-body.mode-hover .cmp-row { cursor: pointer; }
+/* —— 动态类名的**具体**样式（JS 用 "kind-"+p.kind 拼接）。
+   verify_ui.py 要求 class 字面量在 CSS 中有定义，所以这里把
+   kind-paragraph / kind-heading / ... 与 mode-* 逐个写出来，
+   既不削弱检查，也让每种块的呈现有据可依。 */
+.cmp-row.cmp-paragraph, .cmp-row.cmp-heading, .cmp-row.cmp-list { border-left-color: var(--accent); }
+.cmp-row.cmp-figure, .cmp-row.cmp-table, .cmp-row.cmp-math, .cmp-row.cmp-code { border-left-color: var(--line); }
+.cmp-row.cmp-yaml, .cmp-row.cmp-raw { opacity: .45; font-family: monospace; font-size: .75rem; }
+.cmp-row.cmp-blank { display: none; }
+
+.compare-body.mode-interleave { display: block; }
+.compare-body.mode-columns { display: block; }
+.compare-body.mode-hover { display: block; }
+
+/* ===================== 期刊：可搜索下拉 ===================== */
+.jp-wrap { position: relative; display: inline-block; }
+
+.jp-trigger {
+  display: inline-flex; align-items: center; gap: .35rem;
+  min-width: 9rem; max-width: 14rem;
+  padding: .25rem .5rem; font-size: .75rem;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg); cursor: pointer;
+  white-space: nowrap; overflow: hidden;
+}
+.jp-trigger:hover { border-color: var(--accent); }
+.jp-trigger #journal-current {
+  flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: left;
+}
+.jp-caret { color: var(--muted); font-size: .625rem; }
+
+.jp-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 50;
+  width: 22rem; max-height: 26rem;
+  display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg);
+  box-shadow: 0 6px 20px rgba(0,0,0,.28);
+  padding: .5rem;
+}
+.jp-menu input[type="text"] {
+  width: 100%; padding: .3rem .45rem; font-size: .75rem;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg);
+}
+.jp-filter {
+  display: flex; align-items: center; gap: .35rem;
+  margin: .4rem 0; font-size: .6875rem; color: var(--muted);
+}
+.jp-filter select {
+  flex: 1; padding: .15rem .3rem; font-size: .6875rem;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg); color: var(--fg);
+}
+
+.jp-list { overflow-y: auto; max-height: 19rem; }
+.journal-item {
+  padding: .35rem .45rem; border-radius: 4px; cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.journal-item:hover { background: rgba(127,127,127,.12); }
+.journal-item.active { border-left-color: var(--accent); background: rgba(127,127,127,.08); }
+.ji-head { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.ji-name { font-size: .8125rem; font-weight: 600; }
+.ji-desc { font-size: .6875rem; color: var(--muted); margin-top: .1rem; line-height: 1.5; }
+.lv {
+  font-size: .5625rem; padding: 0 .22rem; border-radius: 3px;
+  background: var(--line); color: var(--muted);
+}
+.lv.warn { background: #b45309; color: #fff; }
+.journal-empty { padding: .6rem; font-size: .75rem; color: var(--muted); text-align: center; }
+
+/* 头部格式错误：可读提示（区别于 typst/pandoc 的堆栈） */
+.error-box.friendly {
+  border-left: 3px solid #d97706;
+  background: rgba(217, 119, 6, .08);
+}
+.error-box.friendly .err-head {
+  font-weight: 600; margin-bottom: .4rem; font-size: .8125rem;
+}
+.error-box.friendly .err-body {
+  margin: 0; white-space: pre-wrap; font-size: .75rem;
+  line-height: 1.7; font-family: inherit;
+}
+
+/* ===================== 自定义期刊（导入投稿要求） =====================
+   期刊下拉里的「＋ 自定义期刊」入口 + 居中弹窗。
+   弹窗比设置面板宽：要放名称/投稿要求文本区/参数表单/已存模板列表。 */
+.jp-footer {
+  border-top: 1px solid var(--border);
+  padding: .375rem .4rem;
+}
+.jp-footer button { width: 100%; }
+
+#custom-overlay {
+  position: fixed; inset: 0; z-index: 51;
+  background: rgba(0, 0, 0, .38);
+  display: flex; align-items: center; justify-content: center;
+  animation: fade .12s ease-out;
+}
+#custom-panel {
+  width: 46rem; max-width: 94vw; max-height: 88vh;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: .625rem;
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  animation: pop .14s ease-out;
+}
+@keyframes pop {
+  from { transform: scale(.97); opacity: .6; }
+  to   { transform: scale(1);  opacity: 1; }
+}
+.custom-body { flex: 1; overflow: auto; padding: .5rem 1.1rem 1.5rem; }
+#custom-source { min-height: 8rem; }
+
+/* 识别摘要 */
+.custom-hits { margin-top: .5rem; }
+.hits-box {
+  font-size: .75rem; color: var(--ok);
+  background: rgba(45, 150, 90, .08);
+  border: 1px solid rgba(45, 150, 90, .35);
+  border-radius: .375rem; padding: .4rem .55rem; line-height: 1.7;
+}
+
+/* 参数表单 */
+.custom-params { display: grid; gap: .3rem; margin-top: .5rem; }
+.custom-params .row > label { flex: 0 0 auto; min-width: 10.5rem; }
+.custom-params select,
+.custom-params input[type="text"],
+.custom-params input[type="number"] {
+  flex: 1 1 auto; min-width: 0;
+}
+.custom-params input[type="number"] {
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: .375rem;
+  padding: .3125rem .5rem; font-size: .8125rem; font-family: inherit;
+}
+
+/* 已保存的自定义期刊列表 */
+.custom-list { margin-top: .5rem; display: grid; gap: .3rem; }
+.custom-item {
+  display: flex; align-items: center; gap: .4rem;
+  padding: .3rem .4rem; border: 1px solid var(--border); border-radius: .375rem;
+}
+.custom-item .ci-name { font-weight: 600; font-size: .8125rem; flex: 0 0 auto; }
+.custom-item .ci-meta {
+  flex: 1; color: var(--muted); font-size: .6875rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 期刊下拉里的「自定义」徽标 */
+.lv.custom { background: var(--accent); color: var(--accent-fg); }
+

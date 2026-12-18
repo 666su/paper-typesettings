@@ -1,0 +1,16 @@
+pywebview>=5.0
+PyYAML>=6.0
+pyinstaller>=6.0
+
+# 系统托盘（点 X 收进托盘而不是退出）。
+# pystray 依赖 Pillow；注意 build.bat 里**不能**再 --exclude-module PIL，
+# 否则托盘图标起不来（而且 pystray._win32 是动态导入的，
+# 必须用 --hidden-import 显式声明，PyInstaller 静态分析扫不到）。
+pystray>=0.19
+pillow>=10.0
+
+# ---- 可选增强（不在本文件里）----
+# 预览里「文字可选中」需要 PyMuPDF（AGPL-3.0）。它被刻意拆到
+# requirements-optional.txt，避免默认安装 / 打包时把 AGPL 依赖捆进 MIT 发行物。
+# 需要该功能时：pip install -r requirements-optional.txt
+# 详见 docs/translate-design.md 第 3 节。

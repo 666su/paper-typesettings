@@ -1,0 +1,54 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+dist_v2/
+build/
+
+# ===== 本项目产物 / 临时目录 =====
+*.spec
+verify.log
+_verify/
+
+# ===== 凭据与本地配置（绝不可入库）=====
+settings.json
+credentials.json
+*.json.bad
+
+# ===== 运行时产物 / 用户数据 =====
+custom-templates/
+output/
+.paper-typesetter/
+paper.*.md
+
+# ===== 构建日志 / 本地文档 =====
+_build_log.txt
+关于组织三校联合青年教师沙龙*.docx
+
+# ===== OS / IDE 垃圾 =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# ===== 打包与构建缓存 =====
+*.exe
+*.msi
+*.dll
+*.so
+*.dylib
+*.zip
+*.tar.gz
+*.7z
+
+# ===== typst / pandoc 临时文件（若在工程内生成）=====
+*.tmp
+*.temp
+*~
+#typst-cache/
+#typst/
